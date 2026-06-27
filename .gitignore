@@ -1,0 +1,6 @@
+_test*
+_audit*
+_probe*
+_redownload*
+.DS_Store
+Thumbs.db

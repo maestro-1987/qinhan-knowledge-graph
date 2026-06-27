@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>剑桥中国秦汉史 · 知识图谱</title>
+<meta name="description" content="基于《剑桥中国秦汉史》(公元前221-公元220) 的可交互知识图谱：秦汉主要人物与事件的关系网络">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- 顶部标题 -->
+  <header class="topbar">
+    <div class="title-block">
+      <div class="title-main"><span class="seal">秦汉</span>剑桥中国秦汉史 · 知识图谱</div>
+      <div class="title-sub">The Cambridge History of China · Vol.1 · 221 BCE – 220 CE</div>
+    </div>
+    <div class="search-box">
+      <span class="icon">⌕</span>
+      <input id="search" type="text" placeholder="搜索人物 / 事件 / 关键词…" autocomplete="off">
+    </div>
+  </header>
+
+  <!-- 左侧控制面板 -->
+  <aside class="controls">
+    <h3>图 谱 筛 选</h3>
+
+    <div class="ctrl-group">
+      <div class="label">朝代 / 时期</div>
+      <div class="period-chips" id="period-chips"></div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="label">节点类型</div>
+      <div class="check-row">
+        <div class="check on" id="chk-figures">👤 人物</div>
+        <div class="check on" id="chk-events">✦ 事件</div>
+      </div>
+    </div>
+
+    <div class="ctrl-group">
+      <div class="label">视图</div>
+      <div class="btn-line">
+        <button class="btn-mini" id="btn-center" title="居中并重置缩放">⊙ 居中</button>
+        <button class="btn-mini" id="btn-reset" title="恢复全部筛选">↺ 重置</button>
+      </div>
+    </div>
+
+    <div class="legend-hint">
+      · 拖动节点重排，滚轮缩放<br>
+      · 点击节点查看详情与关联<br>
+      · 底部时间轴可按年代过滤<br>
+      · 鼠标悬停高亮关系网络
+    </div>
+  </aside>
+
+  <!-- 主图谱 -->
+  <svg id="graph"></svg>
+
+  <!-- 引导提示 -->
+  <div class="intro-hint" id="intro-hint">
+    <div class="big">「究天人之际，通古今之变」</div>
+    <div>点击任意节点 · 探索秦汉四百年</div>
+  </div>
+
+  <!-- 右侧详情面板 -->
+  <aside class="detail" id="detail">
+    <button class="detail-close" title="关闭">×</button>
+    <div class="detail-head">
+      <div class="detail-portrait"></div>
+      <div class="detail-title">
+        <div class="detail-name"></div>
+        <div class="detail-alt"></div>
+        <div class="detail-meta"></div>
+      </div>
+    </div>
+    <div class="detail-body"></div>
+  </aside>
+
+  <!-- 底部时间轴 -->
+  <div class="timeline-wrap">
+    <div class="timeline-info">
+      <span>⏳ 年代范围</span>
+      <span class="range" id="year-range">前260 — 220</span>
+      <span>拖动两端 · 缩放过滤</span>
+    </div>
+    <svg id="timeline"></svg>
+  </div>
+
+  <!-- tooltip -->
+  <div class="tooltip" id="tooltip"></div>
+
+  <!-- loader -->
+  <div class="loader" id="loader">
+    <div class="seal-spin">秦</div>
+    <div class="txt">载入知识图谱…</div>
+  </div>
+
+  <!-- 图片放大灯箱 -->
+  <div class="lightbox" id="lightbox">
+    <img class="lightbox-img" id="lightbox-img" alt="">
+    <div class="lightbox-cap" id="lightbox-cap"></div>
+  </div>
+
+</div>
+
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script src="portraits.js"></script>
+<script src="data.js"></script>
+<script src="images_manifest.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
