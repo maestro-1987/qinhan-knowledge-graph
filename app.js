@@ -639,15 +639,14 @@ function renderTimeline() {
 
   // 选择区间（brush）
   drawRange();
-
-  // 拖拽手柄
-  bindTimelineDrag(box, bandY);
 }
 
-let handleG, rangeRect;
+let rangeRect;
 function drawRange() {
   const box = tlSvg.getBoundingClientRect();
   const bandY = box.height - 22;
+  const leftLimit = TL_MARGIN.l;
+  const rightLimit = Math.max(box.width - TL_MARGIN.r, 0);
   let sel = tlSvg.querySelector("#tl-range-g");
   if (!sel) {
     sel = document.createElementNS("http://www.w3.org/2000/svg", "g");
@@ -656,69 +655,77 @@ function drawRange() {
   }
   sel.innerHTML = "";
   const x0 = tlScale(STATE.yearLo), x1 = tlScale(STATE.yearHi);
+  // 夹紧手柄像素位置，防止超出画布边缘
+  const handleL = Math.min(Math.max(x0 - 4, 0), box.width - 8);
+  const handleR = Math.min(Math.max(x1 - 4, 0), box.width - 8);
   sel.insertAdjacentHTML("beforeend",
-    `<rect x="${x0}" y="0" width="${x1 - x0}" height="${box.height}" fill="rgba(201,165,90,0.10)"/>
+    `<rect x="${x0}" y="0" width="${Math.max(x1 - x0, 0)}" height="${box.height}" fill="rgba(201,165,90,0.10)"/>
      <line x1="${x0}" y1="0" x2="${x0}" y2="${box.height}" stroke="#e6c478" stroke-width="1.5"/>
      <line x1="${x1}" y1="0" x2="${x1}" y2="${box.height}" stroke="#e6c478" stroke-width="1.5"/>
-     <rect class="tl-handle" data-side="lo" x="${x0-4}" y="${bandY-4}" width="8" height="20" rx="2" fill="#e6c478" style="cursor:ew-resize"/>
-     <rect class="tl-handle" data-side="hi" x="${x1-4}" y="${bandY-4}" width="8" height="20" rx="2" fill="#e6c478" style="cursor:ew-resize"/>`);
+     <rect class="tl-handle" data-side="lo" x="${handleL}" y="${bandY-4}" width="8" height="20" rx="2" fill="#e6c478" style="cursor:ew-resize"/>
+     <rect class="tl-handle" data-side="hi" x="${handleR}" y="${bandY-4}" width="8" height="20" rx="2" fill="#e6c478" style="cursor:ew-resize"/>`);
 }
 
-function bindTimelineDrag(box, bandY) {
-  const handles = () => tlSvg.querySelectorAll(".tl-handle");
-  handles().forEach(h => {
-    h.addEventListener("mousedown", startDrag);
-    h.addEventListener("touchstart", startDrag, { passive: true });
-  });
-  // 中间区域拖拽整体平移
-  let mid = null;
-  tlSvg.addEventListener("mousedown", ev => {
-    if (ev.target.classList.contains("tl-handle")) return;
-    const rect = tlSvg.getBoundingClientRect();
-    const x = ev.clientX - rect.left;
-    const x0 = tlScale(STATE.yearLo), x1 = tlScale(STATE.yearHi);
-    if (x > x0 && x < x1) {
-      mid = { startClientX: ev.clientX, lo0: STATE.yearLo, hi0: STATE.yearHi };
-      ev.preventDefault();
-    }
-  });
-  function startDrag(ev) {
-    ev.preventDefault();
+// 使用事件委托：整个 tlSvg 上只绑定一次监听器，动态匹配 .tl-handle
+let dragState = null; // { type: 'lo'|'hi'|'mid', startX, lo0, hi0 }
+tlSvg.addEventListener("mousedown", ev => {
+  const rect = tlSvg.getBoundingClientRect();
+  const px = ev.clientX - rect.left;
+  const x0 = tlScale(STATE.yearLo), x1 = tlScale(STATE.yearHi);
+
+  if (ev.target.classList.contains("tl-handle")) {
+    // 拖拽手柄
     const side = ev.target.dataset.side;
-    const move = e => {
-      const cx = (e.touches ? e.touches[0].clientX : e.clientX);
-      const rect = tlSvg.getBoundingClientRect();
-      const px = cx - rect.left;
-      let y = tlScale.invert(px);
-      y = Math.round(y);
-      if (side === "lo") STATE.yearLo = Math.min(y, STATE.yearHi - 4);
-      else STATE.yearHi = Math.max(y, STATE.yearLo + 4);
-      drawRange(); updateYearInfo(); applyFilters();
-    };
-    const up = () => {
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
-      window.removeEventListener("touchmove", move);
-      window.removeEventListener("touchend", up);
-    };
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
-    window.addEventListener("touchmove", move, { passive: true });
-    window.addEventListener("touchend", up);
+    dragState = { type: side, startX: ev.clientX };
+    ev.preventDefault();
+  } else if (px > x0 && px < x1) {
+    // 拖拽中间区域平移
+    dragState = { type: "mid", startX: ev.clientX, lo0: STATE.yearLo, hi0: STATE.yearHi };
+    ev.preventDefault();
   }
-  window.addEventListener("mousemove", e => {
-    if (!mid) return;
-    const dx = e.clientX - mid.startClientX;
-    const dy = tlScale.invert(tlScale(mid.lo0) + dx) - mid.lo0;
-    const span = mid.hi0 - mid.lo0;
-    let lo = mid.lo0 + dy, hi = mid.hi0 + dy;
+});
+tlSvg.addEventListener("touchstart", ev => {
+  const rect = tlSvg.getBoundingClientRect();
+  const px = ev.touches[0].clientX - rect.left;
+  const x0 = tlScale(STATE.yearLo), x1 = tlScale(STATE.yearHi);
+  const target = document.elementFromPoint(ev.touches[0].clientX, ev.touches[0].clientY);
+  if (target && target.classList.contains("tl-handle")) {
+    dragState = { type: target.dataset.side, startX: ev.touches[0].clientX };
+    ev.preventDefault();
+  } else if (px > x0 && px < x1) {
+    dragState = { type: "mid", startX: ev.touches[0].clientX, lo0: STATE.yearLo, hi0: STATE.yearHi };
+    ev.preventDefault();
+  }
+}, { passive: false });
+
+// 全局移动和释放
+const handleMove = e => {
+  if (!dragState) return;
+  const cx = e.touches ? e.touches[0].clientX : e.clientX;
+  const rect = tlSvg.getBoundingClientRect();
+  const px = cx - rect.left;
+  let y = tlScale.invert(px);
+  y = Math.round(y);
+  if (dragState.type === "lo") {
+    STATE.yearLo = Math.min(y, STATE.yearHi - 4);
+  } else if (dragState.type === "hi") {
+    STATE.yearHi = Math.max(y, STATE.yearLo + 4);
+  } else if (dragState.type === "mid") {
+    const dx = cx - dragState.startX;
+    const dy = tlScale.invert(tlScale(dragState.lo0) + dx) - dragState.lo0;
+    const span = dragState.hi0 - dragState.lo0;
+    let lo = dragState.lo0 + dy, hi = dragState.hi0 + dy;
     if (lo < STATE.yearMin) { lo = STATE.yearMin; hi = lo + span; }
     if (hi > STATE.yearMax) { hi = STATE.yearMax; lo = hi - span; }
     STATE.yearLo = Math.round(lo); STATE.yearHi = Math.round(hi);
-    drawRange(); updateYearInfo(); applyFilters();
-  });
-  window.addEventListener("mouseup", () => { mid = null; });
-}
+  }
+  drawRange(); updateYearInfo(); applyFilters();
+};
+const handleUp = () => { dragState = null; };
+window.addEventListener("mousemove", handleMove);
+window.addEventListener("mouseup", handleUp);
+window.addEventListener("touchmove", handleMove, { passive: false });
+window.addEventListener("touchend", handleUp);
 
 function updateTimelineHandle() { drawRange(); updateYearInfo(); }
 function updateYearInfo() {
